@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>គណនាម៉ោងបន្ថែម — THE KING(NA)</title>
+
+  <!-- ✅ PWA META -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+
+  <style>
+    :root{
+      --bg:#f4f6fb; --card:#fff; --accent:#2563eb; --danger:#ef4444;
+      --radius:12px; --pad:14px;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family:"Khmer OS", Arial, sans-serif;
+      background:linear-gradient(180deg,var(--bg),#eef2ff);
+      margin:0; padding:28px;
+      color:#0f172a;
+    }
+    .wrap{max-width:920px;margin:0 auto;gap:18px;display:flex;flex-direction:column}
+    header{display:flex;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:20px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .card{background:var(--card);padding:var(--pad);border-radius:var(--radius);box-shadow:0 6px 18px rgba(12, 24, 55, 0.06)}
+    .form{max-width:520px}
+    label{display:block;font-size:13px;margin-top:8px}
+    input[type="date"], input[type="number"], select, input[type="text"]{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #d1d5db;margin-top:6px;
+    }
+    button{
+      padding:10px 12px;border-radius:10px;border:0;background:var(--accent);color:#fff;cursor:pointer;
+    }
+    button.ghost{background:transparent;color:var(--accent);border:1px solid #c7d2fe}
+    button.danger{background:var(--danger)}
+    .controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:10px;border:1px solid #e6e9f2;text-align:center;font-size:13px}
+    tfoot td{font-weight:700}
+    .small{font-size:12px;color:#475569}
+    .actions button{padding:6px 8px;font-size:12px}
+    @media (max-width:720px){
+      .row{flex-direction:column}
+      th:nth-child(1), td:nth-child(1){display:none}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>THE KING(NA) — គណនាម៉ោងបន្ថែម</h1>
+      <div class="small">PWA Offline Ready</div>
+    </header>
+
+    <section class="card form">
+      <div class="row">
+        <div style="flex:1">
+          <label for="date">កាលបរិច្ឆេទ</label>
+          <input id="date" type="date"/>
+        </div>
+        <div style="width:140px">
+          <label for="regularHours">ម៉ោងធម្មតា</label>
+          <input id="regularHours" type="number" min="0" step="0.5" placeholder="8"/>
+        </div>
+        <div style="width:160px">
+          <label for="workedHours">ម៉ោងដែលបានធ្វើ</label>
+          <input id="workedHours" type="number" min="0" step="0.5" placeholder="10"/>
+        </div>
+        <div style="width:140px">
+          <label for="rate">អត្រា ($/ម៉ោង)</label>
+          <input id="rate" type="number" min="0" step="0.01" placeholder="3.50"/>
+        </div>
+        <div style="width:160px">
+          <label for="multiplier">ម៉ុលធីប៊្ល័រ</label>
+          <select id="multiplier">
+            <option value="1">1.00x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5" selected>1.50x</option>
+            <option value="2">2.00x</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="addBtn">បន្ថែម</button>
+        <button id="clearBtn" class="danger">លុបទាំងអស់</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <table id="overtimeTable">
+        <thead>
+          <tr>
+            <th>កាលបរិច្ឆេទ</th>
+            <th>ម៉ោងធម្មតា</th>
+            <th>ម៉ោងធ្វើបាន</th>
+            <th>ម៉ោងបន្ថែម</th>
+            <th>ប្រាក់បន្ថែម ($)</th>
+            <th>សកម្មភាព</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">សរុប</td>
+            <td id="totalOvertime">0</td>
+            <td id="totalPay">0.00</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  </div>
+
+<script>
+let records = JSON.parse(localStorage.getItem('ot_records') || '[]');
+const dateEl = document.getElementById('date');
+const regEl = document.getElementById('regularHours');
+const workEl = document.getElementById('workedHours');
+const rateEl = document.getElementById('rate');
+const multEl = document.getElementById('multiplier');
+const tbody = document.querySelector('tbody');
+const totalOT = document.getElementById('totalOvertime');
+const totalPay = document.getElementById('totalPay');
+
+function render(){
+  tbody.innerHTML='';
+  let tOT=0,tPay=0;
+  records.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${r.date}</td>
+      <td>${r.regular}</td>
+      <td>${r.worked}</td>
+      <td>${r.overtime}</td>
+      <td>${r.pay.toFixed(2)}</td>
+      <td><button onclick="del(${i})">លុប</button></td>`;
+    tbody.appendChild(tr);
+    tOT+=r.overtime; tPay+=r.pay;
+  });
+  totalOT.textContent=tOT;
+  totalPay.textContent=tPay.toFixed(2);
+}
+function save(){localStorage.setItem('ot_records',JSON.stringify(records));render();}
+document.getElementById('addBtn').onclick=()=>{
+  const date=dateEl.value,reg=+regEl.value,work=+workEl.value,rate=+rateEl.value,mul=+multEl.value;
+  if(!date||isNaN(reg)||isNaN(work)||isNaN(rate))return alert('បញ្ចូលទិន្នន័យពេញលេញ!');
+  const ot=Math.max(0,work-reg);
+  records.push({date,regular:reg,worked:work,overtime:ot,pay:ot*rate*mul});
+  save(); dateEl.value=regEl.value=workEl.value=rateEl.value='';
+};
+window.del=i=>{records.splice(i,1);save();};
+document.getElementById('clearBtn').onclick=()=>{if(confirm('លុបទាំងអស់?')){records=[];save();}};
+render();
+
+// ✅ Register Service Worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('service-worker.js')
+  .then(()=>console.log('Service Worker registered'));
+}
+</script>
+</body>
+</html>
